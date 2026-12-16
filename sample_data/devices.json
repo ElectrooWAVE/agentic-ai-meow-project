@@ -1,0 +1,37 @@
+[
+  {
+    "device_id": "DEV-001",
+    "device_label": "Android-Test-A",
+    "owner_person_id": "PER-001",
+    "ip_address": "192.0.2.10",
+    "case_ref": "INV-TAG-RETAIL"
+  },
+  {
+    "device_id": "DEV-005",
+    "device_label": "Laptop-Test-M",
+    "owner_person_id": "PER-005",
+    "ip_address": "192.0.2.50",
+    "case_ref": "INV-TAG-SHELL"
+  },
+  {
+    "device_id": "DEV-006",
+    "device_label": "Laptop-Test-M",
+    "owner_person_id": "PER-006",
+    "ip_address": "192.0.2.50",
+    "case_ref": "INV-TAG-SHELL"
+  },
+  {
+    "device_id": "DEV-007",
+    "device_label": "Phone-Test-V",
+    "owner_person_id": "PER-007",
+    "ip_address": "198.51.100.7",
+    "case_ref": "INV-TAG-RETAIL"
+  },
+  {
+    "device_id": "DEV-009",
+    "device_label": "Desktop-Test-N",
+    "owner_person_id": "PER-009",
+    "ip_address": "203.0.113.9",
+    "case_ref": "INV-TAG-SHELL"
+  }
+]

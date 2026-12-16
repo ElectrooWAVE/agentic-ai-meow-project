@@ -1,0 +1,11 @@
+person_id,person_name,email,phone,city,case_ref,notes_raw
+PER-001,R. Sharma,r.sharma@example.test,+91-90000-10001,Pune,INV-TAG-RETAIL,Primary account holder
+PER-002,Rahul Sharma,rahul.sharma@example.test,+91-90000-10001,Pune,INV-TAG-RETAIL,Alternate spelling in KYC export
+PER-003,A. Verma,a.verma@example.test,+91-90000-10003,Mumbai,INV-TAG-RETAIL,Customer complaint contact
+PER-004,Ananya Verma,a.verma@example.test,+91-90000-10004,Mumbai,INV-TAG-RETAIL,Secondary KYC profile
+PER-005,M. Kulkarni,m.kulkarni@example.test,+91-90000-10005,Bengaluru,INV-TAG-SHELL,Authorized signatory
+PER-006,Manoj Kulkarni,manoj.k@example.test,+91-90000-10005,Bengaluru,INV-TAG-SHELL,Vendor registration contact
+PER-007,Vikram Nair,v.nair@example.test,+91-90000-77707,Hyderabad,INV-TAG-RETAIL,Broker referenced in retail case
+PER-008,Priya Menon,p.menon@example.test,+91-90000-10008,Chennai,INV-TAG-SHELL,Operations lead
+PER-009,Neha Kapoor,n.kapoor@example.test,+91-90000-10009,Delhi,INV-TAG-SHELL,Beneficiary account holder
+PER-010,Siddharth Rao,s.rao@example.test,+91-90000-10010,Pune,INV-TAG-RETAIL,Warehouse manager

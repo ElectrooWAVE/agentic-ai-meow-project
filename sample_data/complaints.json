@@ -1,0 +1,38 @@
+[
+  {
+    "complaint_id": "CMP-001",
+    "person_id": "PER-003",
+    "person_name": "A. Verma",
+    "account_no": "ACC-102",
+    "description": "Disputed retail invoice payment",
+    "timestamp": "2026-10-04T08:00:00Z",
+    "case_ref": "INV-TAG-RETAIL"
+  },
+  {
+    "complaint_id": "CMP-002",
+    "person_id": "PER-007",
+    "person_name": "Vikram Nair",
+    "account_no": "ACC-107",
+    "description": "Broker fee complaint in retail investigation",
+    "timestamp": "2026-10-10T10:30:00Z",
+    "case_ref": "INV-TAG-RETAIL"
+  },
+  {
+    "complaint_id": "CMP-003",
+    "person_id": "PER-005",
+    "person_name": "M. Kulkarni",
+    "account_no": "ACC-103",
+    "description": "Repeated round transfers flagged by internal review",
+    "timestamp": "2026-10-14T19:00:00Z",
+    "case_ref": "INV-TAG-SHELL"
+  },
+  {
+    "complaint_id": "CMP-004",
+    "person_id": "PER-007",
+    "person_name": "Vikram Nair",
+    "account_no": "ACC-107",
+    "description": "Pass-through account activity flagged in shell investigation",
+    "timestamp": "2026-10-15T09:00:00Z",
+    "case_ref": "INV-TAG-SHELL"
+  }
+]

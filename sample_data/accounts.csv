@@ -1,0 +1,8 @@
+account_no,owner_person_id,owner_name,bank_name,account_type,case_ref
+ACC-101,PER-001,R. Sharma,Apex Demo Bank,Current,INV-TAG-RETAIL
+ACC-102,PER-003,A. Verma,Apex Demo Bank,Savings,INV-TAG-RETAIL
+ACC-103,PER-005,M. Kulkarni,Metro Test Bank,Current,INV-TAG-SHELL
+ACC-104,PER-008,Priya Menon,Metro Test Bank,Savings,INV-TAG-SHELL
+ACC-107,PER-007,Vikram Nair,Harbor Mock Bank,Current,INV-TAG-SHELL
+ACC-109,PER-009,Neha Kapoor,Harbor Mock Bank,Current,INV-TAG-SHELL
+ACC-110,PER-010,Siddharth Rao,Apex Demo Bank,Savings,INV-TAG-RETAIL

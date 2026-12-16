@@ -1,0 +1,42 @@
+[
+  {
+    "phone_id": "PHN-001",
+    "phone": "+91-90000-10001",
+    "owner_person_id": "PER-001",
+    "owner_name": "R. Sharma",
+    "carrier": "MockTel",
+    "case_ref": "INV-TAG-RETAIL"
+  },
+  {
+    "phone_id": "PHN-002",
+    "phone": "+91-90000-10003",
+    "owner_person_id": "PER-003",
+    "owner_name": "A. Verma",
+    "carrier": "DemoSim",
+    "case_ref": "INV-TAG-RETAIL"
+  },
+  {
+    "phone_id": "PHN-005",
+    "phone": "+91-90000-10005",
+    "owner_person_id": "PER-005",
+    "owner_name": "M. Kulkarni",
+    "carrier": "MockTel",
+    "case_ref": "INV-TAG-SHELL"
+  },
+  {
+    "phone_id": "PHN-007",
+    "phone": "+91-90000-77707",
+    "owner_person_id": "PER-007",
+    "owner_name": "Vikram Nair",
+    "carrier": "DemoSim",
+    "case_ref": "INV-TAG-SHELL"
+  },
+  {
+    "phone_id": "PHN-009",
+    "phone": "+91-90000-10009",
+    "owner_person_id": "PER-009",
+    "owner_name": "Neha Kapoor",
+    "carrier": "MockTel",
+    "case_ref": "INV-TAG-SHELL"
+  }
+]

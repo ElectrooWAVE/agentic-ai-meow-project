@@ -1,0 +1,9 @@
+streamlit
+networkx
+plotly
+rapidfuzz
+scikit-learn
+pandas
+python-docx
+python-dotenv
+pytest

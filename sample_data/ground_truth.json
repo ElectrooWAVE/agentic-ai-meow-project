@@ -1,0 +1,76 @@
+{
+  "description": "Planted fictional ground truth for Meow Meow synthetic sample datasets.",
+  "duplicate_person_pairs": [
+    {
+      "pair_id": "DUP-1",
+      "entity_a": {"person_id": "PER-001", "name": "R. Sharma"},
+      "entity_b": {"person_id": "PER-002", "name": "Rahul Sharma"},
+      "shared_attributes": ["phone:+91-90000-10001", "city:Pune"]
+    },
+    {
+      "pair_id": "DUP-2",
+      "entity_a": {"person_id": "PER-003", "name": "A. Verma"},
+      "entity_b": {"person_id": "PER-004", "name": "Ananya Verma"},
+      "shared_attributes": ["email:a.verma@example.test", "city:Mumbai"]
+    },
+    {
+      "pair_id": "DUP-3",
+      "entity_a": {"person_id": "PER-005", "name": "M. Kulkarni"},
+      "entity_b": {"person_id": "PER-006", "name": "Manoj Kulkarni"},
+      "shared_attributes": ["phone:+91-90000-10005", "city:Bengaluru", "ip:192.0.2.50"]
+    }
+  ],
+  "transaction_anomalies": [
+    {
+      "anomaly_id": "ANOM-AMOUNT-1",
+      "type": "huge_amount",
+      "transaction_ids": ["TXN-901"],
+      "source_account": "ACC-101",
+      "target_account": "ACC-109",
+      "amount": 4850000.0,
+      "timestamp": "2026-10-12T14:22:00Z",
+      "rationale": "Single RTGS transfer far above normal dataset range (6,200 - 19,500)."
+    },
+    {
+      "anomaly_id": "ANOM-BURST-1",
+      "type": "repeated_round_transfer_burst",
+      "transaction_ids": [
+        "TXN-910",
+        "TXN-911",
+        "TXN-912",
+        "TXN-913",
+        "TXN-914",
+        "TXN-915",
+        "TXN-916"
+      ],
+      "source_account": "ACC-103",
+      "target_account": "ACC-107",
+      "amount_each": 50000.0,
+      "window_minutes": 12,
+      "rationale": "7 identical round-sum transfers within 12 minutes on 2026-10-14."
+    }
+  ],
+  "cross_investigation_entities": [
+    {
+      "entity_id": "PER-007",
+      "name": "Vikram Nair",
+      "linked_account": "ACC-107",
+      "linked_phone": "PHN-007",
+      "investigations": ["INV-TAG-RETAIL", "INV-TAG-SHELL"],
+      "evidence_files": ["people.csv", "accounts.csv", "phones.json", "devices.json", "complaints.json"]
+    }
+  ],
+  "known_paths": [
+    {
+      "path_id": "PATH-3HOP-1",
+      "hops": 3,
+      "start": {"entity_id": "PER-001", "name": "R. Sharma"},
+      "end": {"entity_id": "PER-009", "name": "Neha Kapoor"},
+      "steps": [
+        {"from": "PER-001", "relationship": "owns", "to": "ACC-101"},
+        {"from": "ACC-101", "relationship": "transferred_to", "to": "ACC-109"},
+        {"from": "ACC-109", "relationship": "owned_by", "to": "PER-009"}
+      ]
+    }
+  ]
+}

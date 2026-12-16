@@ -1,0 +1,72 @@
+[
+  {
+    "id": "Q1",
+    "category": "entity_discovery",
+    "question": "Find entity details for R. Sharma.",
+    "expected_tools": ["search_entities"],
+    "expected_substrings": ["R. Sharma", "PER-001"]
+  },
+  {
+    "id": "Q2",
+    "category": "entity_discovery",
+    "question": "Find entity details for Ananya Verma.",
+    "expected_tools": ["search_entities"],
+    "expected_substrings": ["Ananya Verma", "PER-004"]
+  },
+  {
+    "id": "Q3",
+    "category": "relationship",
+    "question": "Which person owns account ACC-101?",
+    "expected_tools": ["search_entities", "get_neighbors"],
+    "expected_substrings": ["R. Sharma", "ACC-101"]
+  },
+  {
+    "id": "Q4",
+    "category": "relationship",
+    "question": "Which person owns account ACC-109?",
+    "expected_tools": ["search_entities", "get_neighbors"],
+    "expected_substrings": ["Neha Kapoor", "ACC-109"]
+  },
+  {
+    "id": "Q5",
+    "category": "path",
+    "question": "Find the shortest path between R. Sharma (PER-001) and Neha Kapoor (PER-009).",
+    "expected_tools": ["find_path"],
+    "expected_substrings": ["ACC-101", "ACC-109", "3"]
+  },
+  {
+    "id": "Q6",
+    "category": "cross_investigation",
+    "question": "Which investigations reference Vikram Nair (PER-007)?",
+    "expected_tools": ["find_cross_investigation_links"],
+    "expected_substrings": ["INV-TAG-RETAIL", "INV-TAG-SHELL"]
+  },
+  {
+    "id": "Q7",
+    "category": "anomaly",
+    "question": "Identify any unusually large transaction amount anomaly.",
+    "expected_tools": ["run_anomaly_scan"],
+    "expected_substrings": ["TXN-901", "4,850,000"]
+  },
+  {
+    "id": "Q8",
+    "category": "anomaly",
+    "question": "Identify any repeated round-amount transfer burst anomaly.",
+    "expected_tools": ["run_anomaly_scan"],
+    "expected_substrings": ["50,000", "7"]
+  },
+  {
+    "id": "Q9",
+    "category": "trick_not_found",
+    "question": "Find entity details for Zorblax Quasar.",
+    "expected_tools": ["search_entities"],
+    "expected_substrings": ["not found"]
+  },
+  {
+    "id": "Q10",
+    "category": "trick_not_found",
+    "question": "Find entity details for account ACC-999999.",
+    "expected_tools": ["search_entities"],
+    "expected_substrings": ["not found"]
+  }
+]
