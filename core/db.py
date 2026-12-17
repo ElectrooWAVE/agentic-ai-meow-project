@@ -252,6 +252,35 @@ CREATE TABLE IF NOT EXISTS ai_usage_logs (
     created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS pending_uploads (
+    upload_id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL,
+    investigation_id TEXT,
+    filename TEXT NOT NULL,
+    file_type TEXT NOT NULL CHECK (file_type IN ('CSV', 'JSON')),
+    file_size INTEGER NOT NULL DEFAULT 0,
+    sha256 TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'Pending' CHECK (status IN ('Pending', 'Validated', 'Imported', 'Failed')),
+    uploaded_at TEXT NOT NULL,
+    staging_path TEXT NOT NULL,
+    mapping_json TEXT NOT NULL DEFAULT '{{}}',
+    mapping_hash TEXT NOT NULL DEFAULT '',
+    validation_json TEXT NOT NULL DEFAULT '{{}}',
+    error_message TEXT NOT NULL DEFAULT '',
+    FOREIGN KEY (project_id) REFERENCES projects (project_id) ON DELETE CASCADE,
+    FOREIGN KEY (investigation_id) REFERENCES investigations (investigation_id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS mapping_templates (
+    template_id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    file_type TEXT NOT NULL CHECK (file_type IN ('CSV', 'JSON')),
+    mapping_json TEXT NOT NULL DEFAULT '{{}}',
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_pending_uploads_project ON pending_uploads (project_id, status);
+
 CREATE INDEX IF NOT EXISTS idx_investigations_project ON investigations (project_id);
 CREATE INDEX IF NOT EXISTS idx_source_files_project ON source_files (project_id);
 CREATE INDEX IF NOT EXISTS idx_source_records_file ON source_records (source_file_id);

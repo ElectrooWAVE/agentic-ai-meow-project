@@ -9,7 +9,7 @@ Transform disconnected CSV/JSON datasets into connected entities, relationships,
 - **Application Layer (`core/`):**
   - `db.py` — SQLite (WAL mode, foreign keys ON), all 13 PRD 9.3 tables + AI config/compat/usage tables
   - `projects.py`, `investigations.py` — Hierarchical project → investigation management with immutable timestamps
-  - `ingestion.py` — Transactional CSV/JSON import, field mapping preserving unmapped fields, SHA-256 deduplication, raw file archival under `data/uploads/`
+  - `ingestion.py`, `staging.py` — Persistent disk-backed multi-file staging queue (`data/pending_uploads/`), streaming preview, chunked cached validation, mapping templates, sequential per-file transactional CSV/JSON import, SHA-256 deduplication, and raw file archival under `data/uploads/`
   - `entities.py`, `relationships.py` — Deterministic entity IDs (`sha1(type:key)[:16]`), idempotent upserts, `imported` vs `inferred` links
   - `resolution.py` — Blocked RapidFuzz + attribute matching, light-grey cards, investigation-scoped merges/unmerges (`status='reversed'`)
   - `graph.py` — NetworkX `MultiDiGraph`, BFS `neighbors` (no depth-4 cap), shortest/simple paths, communities, centrality (with sampling), configurable 300/1000 limits, Plotly rendering

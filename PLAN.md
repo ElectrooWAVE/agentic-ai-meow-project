@@ -2,12 +2,13 @@
 
 Source of truth: [PRD.md](PRD.md) (v1.0). All phases below follow PRD Section 10.
 
-## Current Task: Phase 6 — Validation, Evaluation, Performance, Polish & Documentation
+## Current Task: Multi-File Data Ingestion Staging Queue Enhancement
 
-- **Goal:** Build `tests/ai_eval.json` + `tests/run_ai_eval.py` (`eval_results.md`), `tests/run_perf.py` (`perf_results.md` at 1k/10k/50k records), add top-level error boundary & UI polish in `app.py`, finalize `README.md` with Scope & Limitations, write `DEMO.md` click-by-click script with isolation demo, and run the full pytest suite + end-to-end demo flow against `sample_data/`.
-- **Files:** `tests/ai_eval.json`, `tests/run_ai_eval.py`, `tests/run_perf.py`, `eval_results.md`, `perf_results.md`, `app.py`, `README.md`, `DEMO.md`, `tests/test_e2e_demo.py`.
-- **Risks:** Sandbox has no network so `run_ai_eval.py` should default cleanly to mock mode when unreachable/forced; 50k CSV import speed on SQLite should use single-transaction batching.
-- **Tests:** Full `pytest -v` including `tests/test_e2e_demo.py` verifying the complete Import → Validate → Model → Resolve (with isolation) → Explore → Analyse → Investigate with AI → Verify Evidence → Generate Report flow.
+- **Goal:** Add a persistent, disk-backed multi-file staging queue (`core/staging.py`), mapping templates, chunked/streaming preview & cached validation, per-file & batch sequential import with archive verification, and a clean queue UI on the **Data Ingestion** page using `ui/theme.py`.
+- **Files:** `core/db.py` (add `pending_uploads`, `mapping_templates`), `core/ingestion.py` (add thin path-based wrapper `ingest_staged_file`), `core/staging.py` (new: staging CRUD, atomic writes, reconcile, streaming preview, cached chunked validation, mapping templates, sequential import), `app.py` (Data Ingestion queue UI), `.gitignore` (`data/pending_uploads/`), `sample_data/error_tests/{malformed.json,missing_values.csv}`, `README.md`, `DEMO.md`, `tests/test_staging.py`, `tests/test_acceptance_ingestion.py`.
+- **Reuse & Policy:** Reuse `compute_sha256`, `suggest_mapping`, `validate_records`, `ingest_file`, `list_imports`, and `log_event` unchanged. Keep the existing validation policy: any ERROR row blocks import until fixed; WARNINGS never block.
+- **Risks:** `st.file_uploader` object loss on rerun (mitigated via `on_change` callback + rotating uploader key counter in `st.session_state`), 200 MB RAM safety (mitigated via streaming CSV row counting/chunked validation and capped preview reads).
+- **Tests:** `tests/test_staging.py` (persistence, disk-only storage, queue + imported dedupe, remove/clear vs failure preservation, independent mappings, mapping-change revalidation, partial Import All failure isolation, hash mismatch rejection, archive-verified deletion, missing-file reconcile) and `tests/test_acceptance_ingestion.py` (8 demo files: 6 valid, 2 flagged, Import All, restart, re-upload dedupe). All 49 existing tests must remain green.
 
 ---
 
@@ -24,7 +25,7 @@ Source of truth: [PRD.md](PRD.md) (v1.0). All phases below follow PRD Section 10
   - [x] Projects (landing page, card grid, plus icon in light-grey square labelled "Create new project", rename preserving timestamp)
   - [x] Investigations (multiple per project, cards, rename preserving timestamp, isolated context)
   - [x] Database persistence (SQLite WAL mode: projects, investigations, source files, source records, entities, relationships, merges, notes, conversations, messages, findings, reports, audit events)
-  - [x] CSV and JSON ingestion (upload, inspect columns, field mapping, validation, duplicate detection, SHA-256 hash, original file preservation, import history)
+  - [x] CSV and JSON ingestion (upload, inspect columns, field mapping, validation, duplicate detection, SHA-256 hash, original file preservation, import history, persistent multi-file staging queue)
   - [x] Entity creation (unique IDs, configured attributes, normalized types)
   - [x] Relationship creation (unique ID, source/target, type, direction, supporting records, timestamps, provenance)
   - [x] Basic provenance (source filename, record ID, row reference, import timestamp, analyst label, SHA-256 hash)

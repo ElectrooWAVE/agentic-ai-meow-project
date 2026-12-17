@@ -458,6 +458,33 @@ def ingest_file(
     }
 
 
+def ingest_staged_file(
+    project_id: str,
+    file_path: str | Path,
+    filename: str,
+    mapping: dict[str, str] | None = None,
+    *,
+    source_system: str = "",
+    analyst_label: str = "analyst",
+    investigation_id: str | None = None,
+    db_path: str | Path | None = None,
+    uploads_dir: str | Path | None = None,
+) -> dict[str, Any]:
+    """Thin path-based wrapper around ``ingest_file`` for staged files on disk."""
+    raw_bytes = Path(file_path).read_bytes()
+    return ingest_file(
+        project_id=project_id,
+        file_bytes=raw_bytes,
+        filename=filename,
+        mapping=mapping,
+        source_system=source_system,
+        analyst_label=analyst_label,
+        investigation_id=investigation_id,
+        db_path=db_path,
+        uploads_dir=uploads_dir,
+    )
+
+
 def list_imports(
     project_id: str,
     *,

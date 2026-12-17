@@ -59,14 +59,22 @@ from core.graph import (
     shortest_path,
 )
 from core.ingestion import (
-    DuplicateFileError,
-    IngestionError,
     STANDARD_ATTRIBUTES,
-    ingest_file,
-    inspect_file,
     list_imports,
-    suggest_mapping,
-    validate_records,
+)
+from core.staging import (
+    apply_mapping_template,
+    clear_queue,
+    import_all_valid,
+    import_staged_upload,
+    list_mapping_templates,
+    list_pending_uploads,
+    preview_staged_file,
+    reconcile_staging,
+    remove_staged_file,
+    save_mapping_template,
+    stage_files,
+    update_mapping,
 )
 from core.investigations import (
     create_investigation,
@@ -666,112 +674,312 @@ def _render_overview_page() -> None:
 # Data Ingestion
 # ---------------------------------------------------------------------------
 
+def _format_size(num_bytes: int) -> str:
+    """Format byte size cleanly for queue cards."""
+    if num_bytes < 1024:
+        return f"{num_bytes} B"
+    if num_bytes < 1024 * 1024:
+        return f"{num_bytes / 1024:.1f} KB"
+    return f"{num_bytes / (1024 * 1024):.1f} MB"
+
+
+@st.dialog("Clear staging queue")
+def _confirm_clear_queue_dialog(project_id: str, investigation_id: str | None, count: int) -> None:
+    """Confirmation dialog before deleting all staged files from the queue."""
+    st.write(f"Are you sure you want to remove all **{count}** staged file(s) from the queue? This cannot be undone.")
+    c1, c2 = st.columns(2)
+    with c1:
+        if st.button("Yes, Clear Queue", key="dlg_confirm_clear", type="primary", use_container_width=True):
+            clear_queue(project_id, investigation_id=investigation_id)
+            st.toast(f"Cleared {count} file(s) from the queue.")
+            st.rerun()
+    with c2:
+        if st.button("Cancel", key="dlg_cancel_clear", use_container_width=True):
+            st.rerun()
+
+
+def _stage_uploader_callback(project_id: str, investigation_id: str | None, uploader_key: str) -> None:
+    """on_change callback: stage uploaded bytes to disk immediately and rotate key."""
+    files = st.session_state.get(uploader_key) or []
+    if not files:
+        return
+    items = [(f.name, f.getvalue()) for f in files]
+    res = stage_files(project_id, items, investigation_id=investigation_id)
+    st.session_state["ui_last_stage_feedback"] = res
+    st.session_state["ui_uploader_nonce"] = int(st.session_state.get("ui_uploader_nonce", 0)) + 1
+
+
 def _render_data_ingestion_page() -> None:
-    """Data Ingestion page with a clear numbered 5-step workflow."""
-    page_header("Data Ingestion", "Import CSV or JSON files with validation, deduplication, and source provenance.")
+    """Data Ingestion page: persistent multi-file staging queue + 5-step flow."""
+    import json as _json
+
+    page_header(
+        "Data Ingestion",
+        "Stage multiple CSV or JSON files, map and validate independently, then import into the project.",
+    )
     pid = _require_project("Data Ingestion")
     if pid is None:
         return
     iid = st.session_state.get("selected_investigation_id")
 
-    section_title("1. Upload dataset")
-    uploaded = st.file_uploader(
-        "Choose a CSV or JSON file (original files are archived unchanged)",
+    # Reconcile disk vs DB on page load
+    rec_info = reconcile_staging(pid)
+    if rec_info["missing_upload_ids"]:
+        notice("warning", f"{len(rec_info['missing_upload_ids'])} staged file(s) were missing on disk and marked Failed.")
+
+    is_busy = bool(st.session_state.get("ui_import_running", False))
+
+    # 1. Upload dataset
+    section_title("1. Upload datasets")
+    nonce = int(st.session_state.get("ui_uploader_nonce", 0))
+    uploader_key = f"ingestion_uploader_{nonce}"
+    st.file_uploader(
+        "Choose one or more CSV or JSON files (up to 200 MB each)",
         type=["csv", "json"],
-        key="ingestion_uploader",
+        accept_multiple_files=True,
+        disabled=is_busy,
+        key=uploader_key,
+        on_change=_stage_uploader_callback,
+        args=(pid, iid, uploader_key),
     )
 
-    if uploaded is not None:
-        raw_bytes = uploaded.getvalue()
-        try:
-            inspected = inspect_file(raw_bytes, uploaded.name)
-        except IngestionError as exc:
-            notice("error", f"Could not read this file: {exc}")
-            inspected = None
+    feedback = st.session_state.pop("ui_last_stage_feedback", None)
+    if feedback:
+        if feedback.get("staged"):
+            notice("success", f"Staged {len(feedback['staged'])} file(s) into the persistent queue.")
+        if feedback.get("skipped"):
+            reasons = "; ".join(f"{s['filename']} ({s['reason']})" for s in feedback["skipped"])
+            notice("warning", f"Skipped {len(feedback['skipped'])} file(s): {reasons}")
 
-        if inspected is not None:
-            section_title("2. Preview and map columns")
-            st.caption(
-                f"Detected **{inspected['file_format'].upper()}** file with **{inspected['row_count']}** records."
-            )
-            st.dataframe(inspected["preview"], use_container_width=True, hide_index=True)
+    # Queue summary chips
+    queue = list_pending_uploads(pid, include_imported=False)
+    total_q = len(queue)
+    validated_q = sum(1 for q in queue if q["status"] == "Validated")
+    attention_q = sum(1 for q in queue if q["status"] in ("Failed", "Pending"))
 
-            suggested = suggest_mapping(inspected["columns"])
-            mapping: dict[str, str] = {}
-            map_cols = st.columns(2)
-            for idx, col_name in enumerate(inspected["columns"]):
-                default_attr = suggested.get(col_name, STANDARD_ATTRIBUTES[0])
-                default_idx = (
-                    STANDARD_ATTRIBUTES.index(default_attr)
-                    if default_attr in STANDARD_ATTRIBUTES
-                    else 0
+    st.markdown(
+        f"""
+        <div class="mm-chip-row">
+            <span class="mm-chip">Files in queue: <strong>{total_q}</strong></span>
+            <span class="mm-chip">Validated: <strong>{validated_q}</strong></span>
+            <span class="mm-chip">Need attention: <strong>{attention_q}</strong></span>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    # 2-4. Per-file Queue Cards (Preview, Column Mapping, Validation, Import)
+    if not queue:
+        empty_state(
+            "Staging queue is empty",
+            "Select one or more CSV or JSON files above to preview, map columns, and validate before importing.",
+        )
+    else:
+        for item in queue:
+            uid = item["upload_id"]
+            status = item["status"]
+            status_kind = status.lower()
+            prev = preview_staged_file(uid, max_preview=10)
+            val_data = _json.loads(item["validation_json"] or "{}")
+            cur_mapping = _json.loads(item["mapping_json"] or "{}")
+
+            # Header row above/with expander
+            c_exp, c_rm = st.columns([6.2, 1.1])
+            with c_rm:
+                if st.button("Remove", key=f"rm_{uid}", disabled=is_busy, use_container_width=True):
+                    remove_staged_file(uid)
+                    st.toast(f"Removed {item['filename']} from queue.")
+                    st.rerun()
+
+            with c_exp:
+                exp_label = (
+                    f"{item['filename']}  ·  {item['file_type']}  ·  "
+                    f"{_format_size(item['file_size'])}  ·  {status}"
                 )
-                with map_cols[idx % 2]:
-                    mapping[col_name] = st.selectbox(
-                        f"Column: {col_name}",
-                        STANDARD_ATTRIBUTES,
-                        index=default_idx,
-                        key=f"map_{inspected['sha256'][:8]}_{col_name}",
+                with st.expander(exp_label, expanded=(status == "Failed")):
+                    st.markdown(
+                        f"{badge(item['file_type'], 'neutral')} "
+                        f"{badge(status, status_kind)} "
+                        f"&nbsp; **Size:** {_format_size(item['file_size'])} "
+                        f"&nbsp; **Records:** {prev['row_count']}",
+                        unsafe_allow_html=True,
                     )
+                    if item["error_message"]:
+                        notice("error", item["error_message"])
 
-            section_title("3. Validation result")
-            validation = validate_records(inspected["records"], mapping)
-            if validation["valid"]:
-                notice("success", f"Validation passed for {validation['row_count']} record(s). Ready to import.")
-            else:
-                notice("error", f"Validation failed with {len(validation['errors'])} issue(s). Fix the file before importing.")
-                for err in validation["errors"][:10]:
-                    st.write(f"- {err}")
+                    tab_prev, tab_map, tab_val = st.tabs(["Preview", "Column Mapping", "Validation"])
 
-            if validation["warnings"]:
-                with st.expander(f"Warnings ({len(validation['warnings'])})", expanded=False):
-                    for warn in validation["warnings"]:
-                        st.write(f"- {warn}")
+                    with tab_prev:
+                        if prev["error"]:
+                            notice("error", f"Parse error: {prev['error']}")
+                        else:
+                            st.caption(
+                                f"**{prev['filename']}** ({prev['file_type']}) · "
+                                f"**{prev['row_count']}** record(s) · Columns: {', '.join(prev['columns'])}"
+                            )
+                            st.dataframe(prev["preview"], use_container_width=True, hide_index=True)
 
-            section_title("4. Import into project")
-            meta_l, meta_r = st.columns(2)
-            with meta_l:
-                source_system = st.text_input("Source system (optional)", key="ingest_source_system")
-            with meta_r:
-                analyst_label = st.text_input("Analyst label", value="analyst", key="ingest_analyst_label")
+                    with tab_map:
+                        if prev["error"]:
+                            st.caption("Fix the parse error before mapping columns.")
+                        else:
+                            # Optional mapping templates
+                            templates = list_mapping_templates(file_type=item["file_type"], columns=prev["columns"])
+                            if templates:
+                                tc1, tc2 = st.columns([3, 1.3])
+                                tpl_opts = {f"{t['name']} ({t['file_type']})": t["template_id"] for t in templates}
+                                with tc1:
+                                    picked_tpl = st.selectbox(
+                                        "Apply saved template (overlapping columns)",
+                                        list(tpl_opts.keys()),
+                                        key=f"tpl_pick_{uid}",
+                                        disabled=is_busy,
+                                    )
+                                with tc2:
+                                    st.write("")
+                                    if st.button("Apply template", key=f"tpl_apply_{uid}", disabled=is_busy, use_container_width=True):
+                                        apply_mapping_template(uid, tpl_opts[picked_tpl])
+                                        st.toast("Applied mapping template.")
+                                        st.rerun()
 
-            if st.button(
-                "Import File",
-                key="btn_import_file",
-                type="primary",
-                disabled=not validation["valid"],
-            ):
-                with st.spinner("Validating, hashing, and importing records..."):
-                    try:
-                        result = ingest_file(
-                            project_id=pid,
-                            file_bytes=raw_bytes,
-                            filename=uploaded.name,
-                            mapping=mapping,
-                            source_system=source_system,
-                            analyst_label=analyst_label,
-                            investigation_id=iid,
+                            new_map: dict[str, str] = {}
+                            mcols = st.columns(2)
+                            for cidx, col_name in enumerate(prev["columns"]):
+                                cur_val = cur_mapping.get(col_name, STANDARD_ATTRIBUTES[0])
+                                cur_idx = STANDARD_ATTRIBUTES.index(cur_val) if cur_val in STANDARD_ATTRIBUTES else 0
+                                with mcols[cidx % 2]:
+                                    new_map[col_name] = st.selectbox(
+                                        f"Column: {col_name}",
+                                        STANDARD_ATTRIBUTES,
+                                        index=cur_idx,
+                                        key=f"map_{uid}_{col_name}",
+                                        disabled=is_busy,
+                                    )
+
+                            mc1, mc2 = st.columns([1.5, 2.5])
+                            with mc1:
+                                if st.button("Save & Revalidate", key=f"save_map_{uid}", type="primary", disabled=is_busy, use_container_width=True):
+                                    update_mapping(uid, new_map)
+                                    st.toast(f"Updated mapping for {item['filename']}.")
+                                    st.rerun()
+                            with mc2:
+                                with st.popover("Save mapping as template", use_container_width=True):
+                                    tpl_name = st.text_input("Template name", key=f"tpl_name_{uid}")
+                                    if st.button("Save template", key=f"tpl_save_btn_{uid}", type="primary"):
+                                        try:
+                                            save_mapping_template(tpl_name, item["file_type"], new_map)
+                                            st.toast(f"Saved template '{tpl_name.strip()}'.")
+                                            st.rerun()
+                                        except ValueError as exc:
+                                            notice("error", str(exc))
+
+                    with tab_val:
+                        v_valid = val_data.get("valid_count", 0)
+                        v_inv = val_data.get("invalid_count", 0)
+                        v_warn = val_data.get("warning_count", 0)
+                        st.markdown(
+                            f"{badge(f'Valid: {v_valid}', 'validated')} "
+                            f"{badge(f'Invalid: {v_inv}', 'failed' if v_inv else 'neutral')} "
+                            f"{badge(f'Warnings: {v_warn}', 'pending' if v_warn else 'neutral')}",
+                            unsafe_allow_html=True,
                         )
-                        st.toast(f"Imported {result['filename']} ({result['row_count']} records).")
-                        notice("success", f"Imported {result['filename']} ({result['row_count']} records).")
-                    except DuplicateFileError as exc:
-                        notice("warning", str(exc))
-                    except IngestionError as exc:
-                        notice("error", str(exc))
+                        issues = val_data.get("issues", [])
+                        if not issues:
+                            notice("success", "No errors or warnings found.")
+                        else:
+                            st.dataframe(issues, use_container_width=True, hide_index=True)
+                            csv_buf = pd.DataFrame(issues).to_csv(index=False).encode("utf-8")
+                            st.download_button(
+                                "Download issues as CSV",
+                                data=csv_buf,
+                                file_name=f"{Path(item['filename']).stem}_issues.csv",
+                                mime="text/csv",
+                                key=f"dl_issues_{uid}",
+                            )
 
-            with st.expander("Technical details", expanded=False):
-                st.write(f"**Full SHA-256:** `{inspected['sha256']}`")
+                    # Individual import / retry button
+                    if status == "Validated":
+                        if st.button("Import Individual File", key=f"imp_one_{uid}", type="primary", disabled=is_busy):
+                            st.session_state["ui_import_running"] = True
+                            try:
+                                res = import_staged_upload(uid, analyst_label=st.session_state.get("ingest_analyst_label", "analyst"))
+                            finally:
+                                st.session_state["ui_import_running"] = False
+                            st.session_state["ui_import_summary"] = [res]
+                            st.rerun()
+                    elif status == "Failed" and not prev["error"] and val_data.get("valid"):
+                        if st.button("Retry Import", key=f"retry_{uid}", disabled=is_busy):
+                            res = import_staged_upload(uid, analyst_label=st.session_state.get("ingest_analyst_label", "analyst"))
+                            st.session_state["ui_import_summary"] = [res]
+                            st.rerun()
 
+        # Footer controls for Import All & Clear Queue
+        section_title("4. Import queued files")
+        meta_l, meta_r = st.columns(2)
+        with meta_l:
+            source_system = st.text_input("Source system (optional)", key="ingest_source_system", disabled=is_busy)
+        with meta_r:
+            analyst_label = st.text_input("Analyst label", value="analyst", key="ingest_analyst_label", disabled=is_busy)
+
+        fc1, fc2, _ = st.columns([1.8, 1.4, 3])
+        with fc1:
+            if st.button(
+                f"Import All Valid Files ({validated_q})",
+                key="btn_import_all_valid",
+                type="primary",
+                disabled=is_busy or validated_q == 0,
+                use_container_width=True,
+            ):
+                st.session_state["ui_import_running"] = True
+                prog = st.progress(0.0, text="Starting sequential import...")
+
+                def _on_prog(idx: int, total: int, fname: str) -> None:
+                    prog.progress(idx / max(total, 1), text=f"Processing {fname} ({idx}/{total})...")
+
+                try:
+                    summary_rows = import_all_valid(
+                        pid,
+                        source_system=source_system,
+                        analyst_label=analyst_label,
+                        progress_cb=_on_prog,
+                    )
+                finally:
+                    st.session_state["ui_import_running"] = False
+                st.session_state["ui_import_summary"] = summary_rows
+                st.toast("Batch import finished.")
+                st.rerun()
+        with fc2:
+            if st.button("Clear Queue", key="btn_clear_queue", disabled=is_busy, use_container_width=True):
+                _confirm_clear_queue_dialog(pid, iid, total_q)
+
+    last_summary = st.session_state.get("ui_import_summary")
+    if last_summary:
+        section_title("Last import run summary")
+        st.dataframe(
+            [
+                {
+                    "File": r["filename"],
+                    "Outcome": r["outcome"],
+                    "Records Imported": r["records_imported"],
+                    "Reason": r["reason"],
+                }
+                for r in last_summary
+            ],
+            use_container_width=True,
+            hide_index=True,
+        )
+
+    # 5. Extract entities & import history
     section_title("5. Extract entities & import history")
     imports = list_imports(pid)
     if not imports:
         empty_state(
             "No files imported yet",
-            "Upload a CSV or JSON file above to build your evidence base.",
+            "Stage and import CSV or JSON files above to build your evidence base.",
         )
         return
 
-    if st.button("Extract Entities & Relationships", key="btn_extract_all", type="primary"):
+    if st.button("Extract Entities & Relationships", key="btn_extract_all", type="primary", disabled=is_busy):
         with st.spinner("Extracting entities and relationships from imported records..."):
             summary = extract_entities_and_relationships(
                 pid,

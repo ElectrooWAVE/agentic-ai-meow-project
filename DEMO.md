@@ -20,10 +20,11 @@ Use this script for a complete end-to-end demonstration using the fictional data
 
 ### 3. Import & Validate (`Data Ingestion`)
 - Click **Data Ingestion** in the top ribbon (styled with `--mm-ribbon` in `ui/theme.py`; updated from PRD `#2C3E50` by user request).
-- Upload each file in `sample_data/`: `people.csv`, `accounts.csv`, `transactions.csv`, `phones.json`, `devices.json`, `complaints.json`.
-- Inspect the 10-row preview, auto-suggested column mapping, and green **Validation passed** report → click **Import File**.
-- *(Optional)* Re-upload `accounts.csv` to show duplicate SHA-256 blocking.
-- **What to say:** *"Every uploaded file is hashed with SHA-256, archived verbatim, and imported inside a single SQLite transaction. Unmapped original columns are preserved, never discarded."*
+- Drag or browse **all 6 files in `sample_data/` at once** (`people.csv`, `accounts.csv`, `transactions.csv`, `phones.json`, `devices.json`, `complaints.json`) — optionally include `sample_data/error_tests/malformed.json` and `missing_values.csv` to demonstrate partial failure isolation.
+- Expand any queued card to inspect its **Preview**, **Column Mapping**, and **Validation** tabs (each file stays independent; mapping changes trigger revalidation).
+- Click **Import All Valid Files** → valid files import sequentially in isolated transactions while flagged files stay in the queue with clear error reasons.
+- *(Optional)* Re-upload `accounts.csv` to show duplicate SHA-256 detection (`already imported on <date>`).
+- **What to say:** *"Files are staged to disk immediately so browser refreshes never lose your queue. Each file is hashed with SHA-256, validated in chunks, and imported in its own transaction—one bad file never blocks the rest."*
 
 ### 4. Model Entities & Relationships (`Overview`)
 - On **Data Ingestion**, click **Extract Entities & Relationships from Imported Data**.

@@ -1,0 +1,3 @@
+transaction_id,source_account,target_account,transaction_amount,timestamp,channel
+TXN-ERR-1,ACC-101,ACC-102,NOT_A_NUMBER,2026-10-01T09:15:00Z,NEFT
+TXN-ERR-2,ACC-102,,1200.00,BAD_TIMESTAMP,UPI
